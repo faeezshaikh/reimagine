@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Preset {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  category    String   // "room" or "garden"
+  prompt      String   @db.Text
+  createdAt   DateTime @default(now())
+  jobs        Job[]
+
+  @@index([category])
+}
+
+model Job {
+  id             String   @id @default(cuid())
+  shareToken     String   @unique @default(cuid())
+  status         String   @default("queued") // queued, processing, completed, failed
+  errorMessage   String?  @db.Text
+  
+  // Input
+  originalUrl    String?  @db.Text
+  presetId       String
+  preset         Preset   @relation(fields: [presetId], references: [id])
+  
+  // Output
+  generatedUrls  String[] // array of generated image URLs
+  
+  // Metadata
+  ipHash         String   // hashed IP for rate limiting
+  estimatedCost  Float    @default(0)
+  actualCost     Float    @default(0)
+  
+  createdAt      DateTime @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime // 24 hours after creation
+  
+  @@index([status])
+  @@index([ipHash, createdAt])
+  @@index([expiresAt])
+}
+
+model MonthlySpend {
+  id        String   @id @default(cuid())
+  month     String   @unique // YYYY-MM format
+  totalCost Float    @default(0)
+  jobCount  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
